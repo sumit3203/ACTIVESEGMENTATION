@@ -422,8 +422,8 @@ public class GaussK3_Filter_ implements ExtendedPlugInFilter, DialogListener,IFi
 			GScaleSpace sp=new GScaleSpace(sigma);
 			imageStack=filter(image, sp,  imageStack);
 			for(int j=1;j<=imageStack.getSize();j++){
-				String imageName=filterPath+"/"+imageStack.getSliceLabel(j)+".tif" ;
-				IJ.save(new ImagePlus(imageStack.getSliceLabel(j), imageStack.getProcessor(j)),imageName );
+				String imageName = filterPath + File.separator + imageStack.getSliceLabel(j) + ".tif";
+				IJ.save(new ImagePlus(imageStack.getSliceLabel(j), imageStack.getProcessor(j)), imageName);
 			}
 
 		}
