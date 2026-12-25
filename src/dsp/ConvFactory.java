@@ -220,10 +220,18 @@ public class ConvFactory {
 
     /**
      * Creates a convolution implementation for the application.
-     * Alias for createConv() with explicit IConv2 casting.
+         * Returns IConvSep3 interface for separable 3-pass convolution.
+         */
+        public static IConvSep3 createConvApplication() {
+            return (IConvSep3) createConv();
+        }
+    
+        /**
+         * Creates a convolution implementation with structure tensor support.
+         * Returns IConvStruct interface for structure tensor operations.
      */
-    public static IConv2 createConvApplication() {
-        return (IConv2) createConv();
+        public static IConvStruct createConvStruct() {
+            return (IConvStruct) createConv();
     }
 
     public static void setBackend(Backend b) {

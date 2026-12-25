@@ -1,7 +1,7 @@
 package activeSegmentation.filter;
 import dsp.ConvFactory;
 import dsp.IConv;
-import dsp.IConv2;
+import dsp.IConvSep3;
 import ij.IJ;
 import ij.ImagePlus;
 import ij.ImageStack;
@@ -218,7 +218,7 @@ public class Ridge_Filter_ implements ExtendedPlugInFilter, DialogListener, IFil
 
 		FloatProcessor fpaux= (FloatProcessor) ip;
 
-		IConv2 acnv = ConvFactory.createConvApplication();
+		IConvSep3 acnv = ConvFactory.createConvApplication();
 
 		FloatProcessor gradx=(FloatProcessor) fpaux.duplicate();
 		FloatProcessor grady=(FloatProcessor) fpaux.duplicate();

@@ -1,7 +1,7 @@
 package activeSegmentation.filter;
 import dsp.ConvFactory;
 import dsp.IConv;
-import dsp.IConv2;
+import dsp.IConvStruct;
 import ij.IJ;
 import ij.ImageJ;
 import ij.ImagePlus;
@@ -222,7 +222,7 @@ public class Gradient_Filter_ implements ExtendedPlugInFilter, DialogListener, I
 		FloatProcessor fpaux= (FloatProcessor) ip;
 
 		IConv cnv = ConvFactory.createConv();
-		IConv2 acnv = ConvFactory.createConvApplication();
+		IConvStruct acnv = ConvFactory.createConvApplication();
 
 		FloatProcessor gradx=(FloatProcessor) fpaux.duplicate();
 		FloatProcessor grady=(FloatProcessor) fpaux.duplicate();

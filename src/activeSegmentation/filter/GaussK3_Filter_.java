@@ -1,7 +1,7 @@
 package activeSegmentation.filter;
 import dsp.ConvFactory;
 import dsp.IConv;
-import dsp.IConv2;
+import dsp.IConvSep3;
 import ij.IJ;
 import ij.ImageJ;
 import ij.ImagePlus;
@@ -217,7 +217,7 @@ public class GaussK3_Filter_ implements ExtendedPlugInFilter, DialogListener,IFi
 		FloatProcessor fpaux= (FloatProcessor) ip;
 
 		IConv cnv = ConvFactory.createConv();
-		IConv2 acnv = ConvFactory.createConvApplication();
+		IConvSep3 acnv = ConvFactory.createConvApplication();
 
 		FloatProcessor gradx=(FloatProcessor) fpaux.duplicate();
 		FloatProcessor grady=(FloatProcessor) fpaux.duplicate();

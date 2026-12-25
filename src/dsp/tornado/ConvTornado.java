@@ -36,7 +36,7 @@ import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
  * @license LGPL 2.1+
  */
 @ConvImplementation(backend = BackendType.GPU)
-public class ConvTornado implements IConv, IConv2 {
+public class ConvTornado implements IConv, IConvSep3, IConvStruct {
 
 	public static boolean debug = false;
 

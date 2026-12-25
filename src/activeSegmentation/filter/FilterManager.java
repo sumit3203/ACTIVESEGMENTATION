@@ -219,7 +219,7 @@ public class FilterManager extends URLClassLoader implements IFilterManager, IUt
 	private void warmupGPU(String projectString) {
 	    try {
 	        dsp.IConv warm = dsp.ConvFactory.createConv();
-	        dsp.IConv2 w2=dsp.ConvFactory.createConvApplication(); 
+	        dsp.IConvSep3 w2=dsp.ConvFactory.createConvApplication();
 	        // --- 1. real image size from the first image ---
 	        List<String> warmImages = loadImages(projectString, false);
 	        if (warmImages == null || warmImages.isEmpty()) {

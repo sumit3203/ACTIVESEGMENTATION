@@ -46,7 +46,7 @@ import java.awt.Rectangle;
  *      Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 @ConvImplementation(backend = BackendType.CPU)
-public class Conv implements IConv,IConv2 {
+public class Conv implements IConv, IConvSep3, IConvStruct {
 	
 	public static boolean debug=false;
 	

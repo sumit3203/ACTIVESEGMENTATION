@@ -2,7 +2,7 @@ package activeSegmentation.filter;
 
 import dsp.ConvFactory;
 import dsp.IConv;
-import dsp.IConv2;
+import dsp.IConvSep3;
 import ij.*;
 import ij.gui.*;
 import ij.measure.*;
@@ -225,7 +225,7 @@ public class ALoG_Filter_ implements ExtendedPlugInFilter, DialogListener, IFilt
   
  
 		// creation of interface object for the call fo convolveSep3
-		IConv2 acnv = ConvFactory.createConvApplication();
+		IConvSep3 acnv = ConvFactory.createConvApplication();
 		
 //      parity check
 //		dsp.tornado.ConvTornado.parityCheck(fpaux, kernx, kern_diff1, kern_diff2);

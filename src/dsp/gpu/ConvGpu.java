@@ -1,7 +1,8 @@
 package dsp.gpu;
 
 import dsp.IConv;
-import dsp.IConv2;
+import dsp.IConvSep3;
+import dsp.IConvStruct;
 import dsp.gpu.cuda.CudaContextManager;
 import ij.IJ;
 import ij.ImageStack;
@@ -17,7 +18,7 @@ import java.io.File;
  * GPU implementation using CUDA via JCuda.
  * This class gracefully handles cases where CUDA/JCuda is not available.
  */
-public class ConvGpu implements IConv {
+public class ConvGpu implements IConv, IConvSep3, IConvStruct {
 
     public static boolean debug = false;
     public final static int Ox = 0, Oy = 1, Oz = 2;
