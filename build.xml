@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="ActiveSegmentation" default="compile" basedir=".">
+    
+    <!-- Properties -->
+    <property name="src.dir" value="src"/>
+    <property name="build.dir" value="bin"/>
+    <property name="lib.dir" value="jars"/>
+    <property name="test.dir" value="src/test"/>
+    
+    <!-- Source file sets -->
+    <!-- Main source files (excluding test and TornadoVM files) -->
+    <fileset id="main.sources" dir="${src.dir}">
+        <include name="**/*.java"/>
+        <!-- Exclude test files -->
+        <exclude name="test/**"/>
+        <!-- Exclude TornadoVM files -->
+        <exclude name="**/tornado/**"/>
+        <exclude name="**/ConvFactory.java"/>
+        <exclude name="**/ConvGpu.java"/>
+        <exclude name="**/JCudaTest.java"/>
+        <exclude name="**/ConvTornado.java"/>
+        <exclude name="**/ConvImplementation.java"/>
+        <exclude name="**/cpu/Conv.java"/>
+        <!-- Exclude GUI files that depend on FilterPanel -->
+        <exclude name="**/FilterPanel.java"/>
+        <exclude name="**/GuiPanel.java"/>
+        <exclude name="**/UIPanel.java"/>
+        <!-- Exclude filter files that depend on ConvFactory -->
+        <exclude name="**/ALoG_Filter_.java"/>
+        <exclude name="**/BoG_Filter_.java"/>
+        <exclude name="**/FilterManager.java"/>
+        <exclude name="**/Gauss2D_Filter_.java"/>
+        <exclude name="**/Gaussian_Derivative_Filter_.java"/>
+        <exclude name="**/Gaussian_Jet_Filter_.java"/>
+        <exclude name="**/GaussK1_Filter_.java"/>
+        <exclude name="**/GaussK3_Filter_.java"/>
+        <exclude name="**/GaussK_Filter_.java"/>
+        <exclude name="**/Gradient_Filter_.java"/>
+        <exclude name="**/Hessian_Filter_.java"/>
+        <exclude name="**/LoG_Filter_.java"/>
+        <exclude name="**/Ridge_Filter_.java"/>
+        <exclude name="**/StructureT_Filter_.java"/>
+    </fileset>
+    
+    <!-- Classpath -->
+    <path id="classpath">
+        <fileset dir="${lib.dir}">
+            <include name="**/*.jar"/>
+        </fileset>
+    </path>
+    
+    <!-- Clean target -->
+    <target name="clean" description="Clean build output">
+        <delete dir="${build.dir}"/>
+        <delete file="build.log"/>
+    </target>
+    
+    <!-- Compile target -->
+    <target name="compile" depends="clean" description="Compile main source code">
+        <echo message="========================================"/>
+        <echo message="  Active Segmentation Build (Ant)"/>
+        <echo message="========================================"/>
+        <echo message=""/>
+        
+        <echo message="[1/2] Building classpath..."/>
+        
+        <echo message="[2/2] Compiling source files (excluding TornadoVM)..."/>
+        
+        <mkdir dir="${build.dir}"/>
+        
+        <!-- Compile ijaux package (utilities) -->
+        <javac srcdir="${src.dir}/ijaux"
+               destdir="${build.dir}"
+               classpathref="classpath"
+               source="1.8"
+               target="1.8"
+               encoding="UTF-8"
+               includeantruntime="false"
+               debug="true">
+            <include name="**/*.java"/>
+        </javac>
+        
+        <!-- Compile dsp/cpu package -->
+        <javac srcdir="${src.dir}/dsp/cpu"
+               destdir="${build.dir}"
+               classpathref="classpath"
+               source="1.8"
+               target="1.8"
+               encoding="UTF-8"
+               includeantruntime="false"
+               debug="true">
+            <include name="*.java"/>
+            <exclude name="Conv.java"/>
+        </javac>
+        
+        <!-- Compile dsp/gpu package -->
+        <javac srcdir="${src.dir}/dsp/gpu"
+               destdir="${build.dir}"
+               classpathref="classpath"
+               source="1.8"
+               target="1.8"
+               encoding="UTF-8"
+               includeantruntime="false"
+               debug="true">
+            <include name="*.java"/>
+            <exclude name="ConvGpu.java"/>
+        </javac>
+        
+        <!-- Compile dsp/gpu/cuda package -->
+        <javac srcdir="${src.dir}/dsp/gpu/cuda"
+               destdir="${build.dir}"
+               classpathref="classpath"
+               source="1.8"
+               target="1.8"
+               encoding="UTF-8"
+               includeantruntime="false"
+               debug="true">
+            <include name="*.java"/>
+            <exclude name="JCudaTest.java"/>
+        </javac>
+        
+        <!-- Compile activeSegmentation package -->
+        <javac srcdir="${src.dir}/activeSegmentation"
+               destdir="${build.dir}"
+               classpathref="classpath"
+               source="1.8"
+               target="1.8"
+               encoding="UTF-8"
+               includeantruntime="false"
+               debug="true">
+            <include name="**/*.java"/>
+            <!-- Exclude files that depend on TornadoVM -->
+            <exclude name="filter/ALoG_Filter_.java"/>
+            <exclude name="filter/BoG_Filter_.java"/>
+            <exclude name="filter/FilterManager.java"/>
+            <exclude name="filter/Gauss2D_Filter_.java"/>
+            <exclude name="filter/Gaussian_Derivative_Filter_.java"/>
+            <exclude name="filter/Gaussian_Jet_Filter_.java"/>
+            <exclude name="filter/GaussK1_Filter_.java"/>
+            <exclude name="filter/GaussK3_Filter_.java"/>
+            <exclude name="filter/GaussK_Filter_.java"/>
+            <exclude name="filter/Gradient_Filter_.java"/>
+            <exclude name="filter/Hessian_Filter_.java"/>
+            <exclude name="filter/LoG_Filter_.java"/>
+            <exclude name="filter/Ridge_Filter_.java"/>
+            <exclude name="filter/StructureT_Filter_.java"/>
+            <exclude name="gui/FilterPanel.java"/>
+            <exclude name="gui/GuiPanel.java"/>
+            <exclude name="gui/UIPanel.java"/>
+            <!-- Exclude files that depend on excluded classes -->
+            <exclude name="evaluation/EvaluationCurve.java"/>
+            <exclude name="evaluation/NPArray.java"/>
+            <exclude name="gui/ViewFilterOutputPanel.java"/>
+            <exclude name="gui/CreateOpenProjectGUI.java"/>
+            <exclude name="moment/Zernike_feature_.java"/>
+            <exclude name="moment/MomentsManager.java"/>
+        </javac>
+        
+        <echo message=""/>
+        <echo message="========================================"/>
+        <echo message="  BUILD SUCCESSFUL"/>
+        <echo message="========================================"/>
+        <echo message="  Output directory: ${build.dir}"/>
+        <echo message=""/>
+    </target>
+    
+    <!-- Compile with tests (requires JUnit) -->
+    <target name="compile-with-tests" depends="clean" description="Compile including test files">
+        <echo message="Compiling with test files (JUnit required)..."/>
+        
+        <mkdir dir="${build.dir}"/>
+        
+        <javac srcdir="${src.dir}"
+               destdir="${build.dir}"
+               classpathref="classpath"
+               source="1.8"
+               target="1.8"
+               encoding="UTF-8"
+               includeantruntime="false"
+               debug="true">
+            <include name="**/*.java"/>
+            <exclude name="**/tornado/**"/>
+            <exclude name="**/ConvFactory.java"/>
+            <exclude name="**/ConvGpu.java"/>
+            <exclude name="**/JCudaTest.java"/>
+            <exclude name="**/ConvTornado.java"/>
+        </javac>
+        
+        <echo message="BUILD SUCCESSFUL"/>
+    </target>
+    
+    <!-- Full compile (includes TornadoVM - requires TornadoVM JARs) -->
+    <target name="compile-full" depends="clean" description="Compile all source files including TornadoVM">
+        <echo message="Compiling ALL source files (TornadoVM JARs required)..."/>
+        
+        <mkdir dir="${build.dir}"/>
+        
+        <javac srcdir="${src.dir}"
+               destdir="${build.dir}"
+               classpathref="classpath"
+               source="1.8"
+               target="1.8"
+               encoding="UTF-8"
+               includeantruntime="false"
+               debug="true">
+            <include name="**/*.java"/>
+        </javac>
+        
+        <echo message="BUILD SUCCESSFUL"/>
+    </target>
+    
+    <!-- Help target -->
+    <target name="help" description="Show available targets">
+        <echo message=""/>
+        <echo message="Active Segmentation Build Targets:"/>
+        <echo message="  ant              - Compile main source (excludes TornadoVM and tests)"/>
+        <echo message="  ant compile      - Same as above"/>
+        <echo message="  ant clean        - Remove build output"/>
+        <echo message="  ant compile-with-tests - Compile including test files (JUnit required)"/>
+        <echo message="  ant compile-full - Compile ALL files (TornadoVM JARs required)"/>
+        <echo message=""/>
+    </target>
+    
+</project>
