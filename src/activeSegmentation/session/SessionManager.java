@@ -89,9 +89,11 @@ public class SessionManager {
 
 	    // Create sessions table if it does not exist
 	    public void createTable() {
+	        Connection conn = null;
+	        Statement stmt = null;
 	        try {
-	        	Connection conn=man.getConnection();
-	            Statement stmt = conn.createStatement();
+	        	conn = man.getConnection();
+	            stmt = conn.createStatement();
 	            createCPtable(stmt);
 	            createSStable(stmt);
 	            createCLtable(stmt);
@@ -138,8 +140,9 @@ public class SessionManager {
 
 	            System.out.println("Table and View created successfully.");
 	        } catch (SQLException e) {
-	            //System.out.println(e.getMessage());
 	            man.logError(e);
+	        } finally {
+	            try { if (stmt != null) stmt.close(); } catch (SQLException ex) { man.logError(ex); }
 	        }
 	    }
 

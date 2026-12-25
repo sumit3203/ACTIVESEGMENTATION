@@ -75,27 +75,31 @@ public class SessionGUI extends JFrame implements ASCommon {
 
     // Load data from database into the sessionList
     private void loadData(ArrayList<Session> sessionList) {
+        Connection conn = null;
+        Statement stmt = null;
+        ResultSet rs = null;
         try {
-            //sessionList = new ArrayList<>();
-            final Connection conn=man.getConnection();
-            final Statement stmt = conn.createStatement();
-            if (conn!=null) {
-            	final ResultSet rs = stmt.executeQuery("SELECT * FROM sessions");
-	            while (rs.next()) {
-	                int ss_id = rs.getInt("ss_id");
-	                int sessionId = rs.getInt("session_id");
-	                String startTime = rs.getString("start_time");
-	                String endTime = rs.getString("end_time");
-	                String datasetPath = rs.getString("dataset_path");
-	                String classifierOutput = rs.getString("classifier_output");
-	
-	                sessionList.add(new Session(ss_id, sessionId, startTime, endTime, datasetPath, classifierOutput));
-	                System.out.println(startTime);
-	            }
+            conn = man.getConnection();
+            stmt = conn.createStatement();
+            rs = stmt.executeQuery("SELECT * FROM sessions");
+            while (rs.next()) {
+                int ss_id = rs.getInt("ss_id");
+                int sessionId = rs.getInt("session_id");
+                String startTime = rs.getString("start_time");
+                String endTime = rs.getString("end_time");
+                String datasetPath = rs.getString("dataset_path");
+                String classifierOutput = rs.getString("classifier_output");
+
+                sessionList.add(new Session(ss_id, sessionId, startTime, endTime, datasetPath, classifierOutput));
+                System.out.println(startTime);
             }
         } catch (SQLException e) {
-            //System.out.println(e.getMessage());
             man.logError(e);
+        } finally {
+            // Close resources in reverse order
+            try { if (rs != null) rs.close(); } catch (SQLException e) { man.logError(e); }
+            try { if (stmt != null) stmt.close(); } catch (SQLException e) { man.logError(e); }
+            // Note: Connection is managed by DbManager and not closed here
         }
     }
 
@@ -304,19 +308,24 @@ public class SessionGUI extends JFrame implements ASCommon {
 
     private int getImageId(int sessionId, String imageName) {
         int imageId = -1; // Default value if not found
+        Connection conn = null;
+        PreparedStatement pstmt = null;
+        ResultSet rs = null;
         try {
+            conn = man.getConnection();
             String sql = "SELECT image_id FROM session_details_view WHERE session_id = ? AND image_name = ?";
-            Connection conn=man.getConnection();
-            PreparedStatement pstmt = conn.prepareStatement(sql);
+            pstmt = conn.prepareStatement(sql);
             pstmt.setInt(1, sessionId);
             pstmt.setString(2, imageName);
-            ResultSet rs = pstmt.executeQuery();
+            rs = pstmt.executeQuery();
             if (rs.next()) {
                 imageId = rs.getInt("image_id");
             }
         } catch (SQLException e) {
-            //System.out.println(e.getMessage());
             man.logError(e);
+        } finally {
+            try { if (rs != null) rs.close(); } catch (SQLException ex) { man.logError(ex); }
+            try { if (pstmt != null) pstmt.close(); } catch (SQLException ex) { man.logError(ex); }
         }
         return imageId;
     }
@@ -372,10 +381,12 @@ public class SessionGUI extends JFrame implements ASCommon {
     // Insert session data into database
     private void insertData(int sessionId, String startTime, String endTime, String datasetPath,
             String classifierOutput) {
+        Connection conn = null;
+        PreparedStatement pstmt = null;
         try {
+            conn = man.getConnection();
             String sql = "INSERT INTO sessions (session_id, start_time, end_time, dataset_path, classifier_output) VALUES (?, ?, ?, ?, ?)";
-            Connection conn=man.getConnection();
-            PreparedStatement pstmt = conn.prepareStatement(sql);
+            pstmt = conn.prepareStatement(sql);
             pstmt.setInt(1, sessionId);
             pstmt.setString(2, startTime);
             pstmt.setString(3, endTime);
@@ -384,17 +395,20 @@ public class SessionGUI extends JFrame implements ASCommon {
             pstmt.executeUpdate();
         } catch (Exception e) {
             System.out.println(e.getMessage());
+        } finally {
+            try { if (pstmt != null) pstmt.close(); } catch (SQLException ex) { man.logError(ex); }
         }
     }
 
     // Delete session data from database
     private void deleteData(int sessionId) {
-    	Connection conn=man.getConnection();
+        Connection conn = null;
+        PreparedStatement[] deleteStatements = null;
         try {
+            conn = man.getConnection();
             // Use a transaction to ensure atomicity of the operation
-        	
             conn.setAutoCommit(false);
-    
+
             // delete related records in other tables
             String[] deleteQueries = {
                 "DELETE FROM class_list WHERE session_id = ?",
@@ -404,32 +418,38 @@ public class SessionGUI extends JFrame implements ASCommon {
                 "DELETE FROM images WHERE session_id = ?",
                 "DELETE FROM sessions WHERE session_id = ?"
             };
-    
+
             // Create an array of prepared statements
-            PreparedStatement[] deleteStatements = new PreparedStatement[deleteQueries.length];
-    
+            deleteStatements = new PreparedStatement[deleteQueries.length];
+
             for (int i = 0; i < deleteQueries.length; i++) {
                 deleteStatements[i] = conn.prepareStatement(deleteQueries[i]);
                 deleteStatements[i].setInt(1, sessionId);
                 deleteStatements[i].executeUpdate();
                 deleteStatements[i].close();
             }
-    
+
             // Commit the transaction
             conn.commit();
         } catch (SQLException e) {
             // Handle any exceptions, and roll back the transaction if an error occurs
             try {
-                conn.rollback();
+                if (conn != null) conn.rollback();
             } catch (SQLException ex) {
                 System.out.println("Rollback failed: ");
                 man.logError(ex);
             }
             System.out.println(e.getMessage());
         } finally {
+            // Close all prepared statements
+            if (deleteStatements != null) {
+                for (PreparedStatement ps : deleteStatements) {
+                    try { if (ps != null) ps.close(); } catch (SQLException ex) { man.logError(ex); }
+                }
+            }
             try {
                 // Reset auto-commit mode
-                conn.setAutoCommit(true);
+                if (conn != null) conn.setAutoCommit(true);
             } catch (SQLException ex) {
                 System.out.println("Failed to set auto-commit mode: ");
                 man.logError(ex);
@@ -441,12 +461,15 @@ public class SessionGUI extends JFrame implements ASCommon {
  // Load class_list values into the GUI
     private ArrayList<ClassList> getClassListBySessionId(int sessionId) {
         ArrayList<ClassList> classList = new ArrayList<>();
-        Connection conn=man.getConnection();
+        Connection conn = null;
+        PreparedStatement pstmt = null;
+        ResultSet rs = null;
         try {
+            conn = man.getConnection();
             String sql = "SELECT image_name, class_label FROM class_list_details_view WHERE session_id = ?";
-            PreparedStatement pstmt = conn.prepareStatement(sql);
+            pstmt = conn.prepareStatement(sql);
             pstmt.setInt(1, sessionId);
-            ResultSet rs = pstmt.executeQuery();
+            rs = pstmt.executeQuery();
             while (rs.next()) {
                 String imageName = rs.getString("image_name");
                 String imageLabel = rs.getString("class_label");
@@ -454,6 +477,9 @@ public class SessionGUI extends JFrame implements ASCommon {
             }
         } catch (SQLException e) {
             System.out.println(e.getMessage());
+        } finally {
+            try { if (rs != null) rs.close(); } catch (SQLException ex) { man.logError(ex); }
+            try { if (pstmt != null) pstmt.close(); } catch (SQLException ex) { man.logError(ex); }
         }
         return classList;
     }
@@ -461,19 +487,24 @@ public class SessionGUI extends JFrame implements ASCommon {
     // Fetch class probabilities based on session_id and class_label
 	private double getClassProbability(int sessionId, String classLabel) {
 	    double probability = 0.0;
-	    Connection conn=man.getConnection();
+	    Connection conn = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
 	    try {
+	        conn = man.getConnection();
 	        String sql = "SELECT probability FROM class_probabilities_view WHERE session_id = ? AND class_label = ?";
-	        PreparedStatement pstmt = conn.prepareStatement(sql);
+	        pstmt = conn.prepareStatement(sql);
 	        pstmt.setInt(1, sessionId);
 	        pstmt.setString(2, classLabel);
-	        ResultSet rs = pstmt.executeQuery();
+	        rs = pstmt.executeQuery();
 	        if (rs.next()) {
 	            probability = rs.getDouble("probability");
 	        }
 	    } catch (SQLException e) {
-	       // System.out.println(e.getMessage());
 	    	 man.logError(e);
+	    } finally {
+	        try { if (rs != null) rs.close(); } catch (SQLException ex) { man.logError(ex); }
+	        try { if (pstmt != null) pstmt.close(); } catch (SQLException ex) { man.logError(ex); }
 	    }
 	    return probability;
 	}
@@ -482,20 +513,25 @@ public class SessionGUI extends JFrame implements ASCommon {
     // fetch featureDetailsbySessionID
     private ArrayList<FeatureDetail> getFeatureListBySessionId(int sessionId) {
         ArrayList<FeatureDetail> featureList = new ArrayList<>();
-        Connection conn=man.getConnection();
+        Connection conn = null;
+        PreparedStatement pstmt = null;
+        ResultSet rs = null;
         try {
+            conn = man.getConnection();
             String sql = "SELECT * FROM feature_details_view WHERE session_id = ?";
-            PreparedStatement pstmt = conn.prepareStatement(sql);
+            pstmt = conn.prepareStatement(sql);
             pstmt.setInt(1, sessionId);
-            ResultSet rs = pstmt.executeQuery();
+            rs = pstmt.executeQuery();
             while (rs.next()) {
                 String featureName = rs.getString("feature_name");
                 String featureParameter = rs.getString("feature_parameter");
                 featureList.add(new FeatureDetail(sessionId, featureName, featureParameter));
             }
         } catch (SQLException e) {
-            //System.out.println(e.getMessage());
         	 man.logError(e);
+        } finally {
+            try { if (rs != null) rs.close(); } catch (SQLException ex) { man.logError(ex); }
+            try { if (pstmt != null) pstmt.close(); } catch (SQLException ex) { man.logError(ex); }
         }
         return featureList;
     }
@@ -503,21 +539,26 @@ public class SessionGUI extends JFrame implements ASCommon {
     // Fetch feature values based on sessionId and imageId
     private ArrayList<FeatureValue> getFeatureValues(int sessionId, int imageId) {
         ArrayList<FeatureValue> featureValues = new ArrayList<>();
-        Connection conn=man.getConnection();
+        Connection conn = null;
+        PreparedStatement pstmt = null;
+        ResultSet rs = null;
         try {
+            conn = man.getConnection();
             String sql = "SELECT feature_name, feature_value FROM feature_values_view WHERE session_id = ? AND image_id = ?";
-            PreparedStatement pstmt = conn.prepareStatement(sql);
+            pstmt = conn.prepareStatement(sql);
             pstmt.setInt(1, sessionId);
             pstmt.setInt(2, imageId);
-            ResultSet rs = pstmt.executeQuery();
+            rs = pstmt.executeQuery();
             while (rs.next()) {
                 String featureName = rs.getString("feature_name");
                 String featureValue = rs.getString("feature_value");
                 featureValues.add(new FeatureValue(sessionId, featureName, featureValue));
             }
         } catch (SQLException e) {
-            //System.out.println(e.getMessage());
         	 man.logError(e);
+        } finally {
+            try { if (rs != null) rs.close(); } catch (SQLException ex) { man.logError(ex); }
+            try { if (pstmt != null) pstmt.close(); } catch (SQLException ex) { man.logError(ex); }
         }
         return featureValues;
     }
@@ -525,12 +566,15 @@ public class SessionGUI extends JFrame implements ASCommon {
     // Search session by session ID in the database
     private ArrayList<Session> fetchSession(int sessionId) {
         ArrayList<Session> searchResult = new ArrayList<>();
-        Connection conn=man.getConnection();
+        Connection conn = null;
+        PreparedStatement pstmt = null;
+        ResultSet rs = null;
         try {
+            conn = man.getConnection();
             String sql = "SELECT * FROM sessions WHERE session_id = ?";
-            PreparedStatement pstmt = conn.prepareStatement(sql);
+            pstmt = conn.prepareStatement(sql);
             pstmt.setInt(1, sessionId);
-            ResultSet rs = pstmt.executeQuery();
+            rs = pstmt.executeQuery();
             while (rs.next()) {
                 int ss_id = rs.getInt("ss_id");
                 String startTime = rs.getString("start_time");
@@ -541,8 +585,10 @@ public class SessionGUI extends JFrame implements ASCommon {
                 searchResult.add(new Session(ss_id, sessionId, startTime, endTime, datasetPath, classifierOutput));
             }
         } catch (SQLException e) {
-            //System.out.println(e.getMessage());
         	 man.logError(e);
+        } finally {
+            try { if (rs != null) rs.close(); } catch (SQLException ex) { man.logError(ex); }
+            try { if (pstmt != null) pstmt.close(); } catch (SQLException ex) { man.logError(ex); }
         }
         return searchResult;
     }

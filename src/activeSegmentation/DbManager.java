@@ -60,6 +60,10 @@ public class DbManager {
 
 	        try {
 	            con = DriverManager.getConnection(dbUrl);
+	            // Enable foreign key constraints
+	            try (Statement stmt = con.createStatement()) {
+	                stmt.execute("PRAGMA foreign_keys = ON");
+	            }
 	            System.out.println("Connected to " + dbUrl);
 	            return true;
 	        } catch(SQLException E) {

@@ -20,9 +20,7 @@ public class SQLite_Init_Del {
             
             System.out.println("Connection to SQLite has been established.");
             
-            String query="PRAGMA foreign_keys = ON";
             Statement lock=conn.createStatement();
-            lock.execute(query);
             createCPtable(lock);
             createSStable(lock);
             createCLtable(lock);

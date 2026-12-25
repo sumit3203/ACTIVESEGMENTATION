@@ -584,10 +584,9 @@ public class FeaturePanel extends ImageWindow implements Runnable, ASCommon, IUt
 		/* execute only if a project is of CLSSIF type
 		if (event == SAVE_SESSION_BUTTON_PRESSED) {
 			// Handle the save session data action
-			Connection conn = createConnection();
-			System.out.println(conn);
-			System.out.println("success connection");
-			try {
+			try (Connection conn = createConnection()) {
+				System.out.println(conn);
+				System.out.println("success connection");
 				featureManager.saveSessionDetails(conn);
 			} catch (SQLException e) {
 				// TODO Auto-generated catch block
@@ -912,7 +911,6 @@ public class FeaturePanel extends ImageWindow implements Runnable, ASCommon, IUt
 		String driver="org.sqlite.JDBC";
     	String dbUrl="jdbc:sqlite:"+ dbName;
         try {
-            //Class.forName("org.gjt.mm.mysql.Driver");
             Class.forName(driver);
         } catch(Exception ex) {
             IJ.log("Can't find Database driver class: " + ex);
@@ -920,11 +918,18 @@ public class FeaturePanel extends ImageWindow implements Runnable, ASCommon, IUt
         }
         try {
             conn = DriverManager.getConnection(dbUrl);
+	        // Enable foreign key constraints
+	        try (Statement stmt = conn.createStatement()) {
+	            stmt.execute("PRAGMA foreign_keys = ON");
+	        }
             IJ.log("Connected to " + dbUrl);
             return conn;
         } catch(SQLException ex) {
             IJ.log("SQLException: " + ex);
             return null;
+	    } catch(Exception ex) {
+	        IJ.log("Exception enabling foreign keys: " + ex);
+	        return null;
         }
     }
 	
