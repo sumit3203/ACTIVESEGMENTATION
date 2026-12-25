@@ -23,3 +23,5 @@ resources/META-INF/
 *.dbs.bak
 *.sqbpro
 
+.github/
+.vscode/
