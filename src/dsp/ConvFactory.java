@@ -1,143 +1,278 @@
 package dsp;
 
-import dsp.gpu.ConvGpu;
-import dsp.cpu.Conv;
-import dsp.tornado.ConvTornado;
 import ij.IJ;
-import uk.ac.manchester.tornado.api.runtime.TornadoRuntimeProvider;
-import uk.ac.manchester.tornado.api.common.TornadoDevice;
-import uk.ac.manchester.tornado.api.TornadoRuntime;
-import uk.ac.manchester.tornado.api.enums.TornadoDeviceType;
 
+/**
+ * Factory for creating convolution implementations.
+ * Supports CPU (always available), GPU via CUDA (optional), and TornadoVM (optional).
+ * 
+ * When TornadoVM, CUDA, or CPU/GPU classes are not available, the factory gracefully 
+ * falls back to available implementations. This allows the core Active Segmentation 
+ * functionality to work without GPU acceleration dependencies.
+ */
 public class ConvFactory {
 
-    // The three possible engines (unchanged)
+    // The three possible engines
     public enum Backend { CPU, GPU, TORNADO }
 
-    // NEW: user's selection mode for the annotation-based auto-selection
+    // User's selection mode for backend selection
     public enum BackendMode { AUTO, FORCE_CPU, FORCE_GPU }
 
     private static Backend backend = Backend.CPU;
     private static BackendMode mode = BackendMode.AUTO;
 
-    private static ConvGpu gpuInstance = null;
-    private static ConvTornado tornadoInstance = null;
+    // GPU instance (loaded via reflection when available)
+    private static Object gpuInstance = null;
+    private static Class<?> gpuClass = null;
+    
+    // TornadoVM instance (loaded via reflection when available)
+    private static Object tornadoInstance = null;
+    private static Class<?> tornadoClass = null;
+    
+    // CPU instance class (loaded via reflection)
+    private static Class<?> cpuClass = null;
+    
+    // Flags to track availability
+    private static boolean tornadoVmAvailable = checkTornadoVmAvailability();
+    private static boolean cudaAvailable = checkCudaAvailability();
+    private static boolean cpuAvailable = checkCpuAvailability();
 
-    // Candidate implementations for annotation-based resolution.
-    // (JCuda ConvGpu is excluded; the modern GPU path is ConvTornado.)
-    private static final Class<?>[] CANDIDATES = {
-        ConvTornado.class,
-        Conv.class
-    };
-
-    public static IConv2 createConvApplication() {
-        return (IConv2) createConv();
-    }
-
-    /** Runtime check: is any GPU-type device available to TornadoVM? */
-    public static boolean isGpuAvailable() {
+    /**
+     * Check if TornadoVM is available at runtime.
+     * This uses reflection to avoid hard dependencies on TornadoVM classes.
+     */
+    private static boolean checkTornadoVmAvailability() {
         try {
-        	// to trigger the preview feature check immediately
-        	Class.forName("uk.ac.manchester.tornado.api.types.arrays.FloatArray");
-            TornadoRuntime runtime = TornadoRuntimeProvider.getTornadoRuntime();
-            int numBackends = runtime.getNumBackends();
-            for (int b = 0; b < numBackends; b++) {
-                var runtimeBackend = runtime.getBackend(b);
-                int numDevices = runtimeBackend.getNumDevices();
-                for (int d = 0; d < numDevices; d++) {
-                    TornadoDevice dev = runtimeBackend.getDevice(d);
-                    if (dev.getDeviceType() == TornadoDeviceType.GPU) {
-                        return true;
-                    }
-                }
-            }
+            // Try to load TornadoVM runtime class
+            Class<?> runtimeClass = Class.forName("uk.ac.manchester.tornado.api.runtime.TornadoRuntimeProvider");
+            // Try to get the runtime to verify it's properly initialized
+            runtimeClass.getMethod("getTornadoRuntime").invoke(null);
+            return true;
+        } catch (ClassNotFoundException e) {
+            // TornadoVM not in classpath - this is expected in basic builds
             return false;
-        } catch (Throwable t) {
-        	if (t.getMessage() != null && t.getMessage().contains("Preview features")) {
-                System.out.println("GPU disabled: --enable-preview not set. "
-                    + "Add '--enable-preview' to JVM arguments.");
-            } else {
-                System.out.println("GPU availability check failed: " + t);
-            }
+        } catch (Exception e) {
+            // TornadoVM present but not properly initialized (e.g., missing devices)
             return false;
         }
+    }
+
+    /**
+     * Check if CUDA is available at runtime.
+     * This uses reflection to avoid hard dependencies on JCuda classes.
+     */
+    private static boolean checkCudaAvailability() {
+        try {
+            // Try to load JCuda class
+            Class.forName("jcuda.JCuda");
+            return true;
+        } catch (ClassNotFoundException e) {
+            // JCuda not in classpath
+            return false;
+        }
+    }
+
+    /**
+     * Check if CPU implementation is available.
+     * This uses reflection to avoid hard dependencies on Conv class.
+     */
+    private static boolean checkCpuAvailability() {
+        try {
+            // Try ConvStub first (lightweight implementation without dependencies)
+            cpuClass = Class.forName("dsp.cpu.ConvStub");
+            return true;
+        } catch (ClassNotFoundException e) {
+            // Try full Conv implementation if available
+            try {
+                cpuClass = Class.forName("dsp.cpu.Conv");
+                return true;
+            } catch (ClassNotFoundException e2) {
+                // Neither CPU implementation found
+                return false;
+            }
+        }
+    }
+
+    /**
+     * Check if GPU is available (either via TornadoVM or CUDA).
+     * Returns true if any GPU backend is available.
+     */
+    public static boolean isGpuAvailable() {
+        // Check TornadoVM GPU availability
+        if (tornadoVmAvailable) {
+            try {
+                Class<?> runtimeClass = Class.forName("uk.ac.manchester.tornado.api.runtime.TornadoRuntimeProvider");
+                Object runtime = runtimeClass.getMethod("getTornadoRuntime").invoke(null);
+                
+                int numBackends = (Integer) runtime.getClass().getMethod("getNumBackends").invoke(runtime);
+                for (int b = 0; b < numBackends; b++) {
+                    Object backendObj = runtime.getClass().getMethod("getBackend", int.class).invoke(runtime, b);
+                    int numDevices = (Integer) backendObj.getClass().getMethod("getNumDevices").invoke(backendObj);
+                    for (int d = 0; d < numDevices; d++) {
+                        Object dev = backendObj.getClass().getMethod("getDevice", int.class).invoke(backendObj, d);
+                        String deviceType = (String) dev.getClass().getMethod("getDeviceType").invoke(dev);
+                        if ("GPU".equals(deviceType)) {
+                            return true;
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                // TornadoVM check failed - GPU not available via TornadoVM
+            }
+        }
+        
+        // Check CUDA GPU availability
+        if (cudaAvailable) {
+            return true;
+        }
+        
+        return false;
     }
 
     /**
      * Decides the target backend type (CPU or GPU) based on the user's mode
      * and, for AUTO, runtime GPU availability.
      */
-    private static BackendType decideBackend() {
+    private static Backend decideBackend() {
         switch (mode) {
             case FORCE_CPU:
-                return BackendType.CPU;
+                return Backend.CPU;
             case FORCE_GPU:
                 if (!isGpuAvailable()) {
-                    throw new IllegalStateException(
-                        "GPU was explicitly selected but no usable GPU device is available. "
-                      + "Switch to Auto or CPU.");
+                    IJ.log("GPU was explicitly selected but no usable GPU device is available. Falling back to CPU.");
+                    return Backend.CPU;
                 }
-                return BackendType.GPU;
+                return Backend.TORNADO; // Prefer TornadoVM for GPU if available
             case AUTO:
             default:
-                return isGpuAvailable() ? BackendType.GPU : BackendType.CPU;
+                return isGpuAvailable() ? Backend.TORNADO : Backend.CPU;
         }
     }
 
     /**
-     * Finds the candidate class whose @ConvImplementation matches the wanted
-     * backend, reads its annotation via reflection, and instantiates it.
+     * Creates a convolution implementation based on the current mode.
+     * Falls back gracefully if the preferred backend is not available.
      */
-    private static IConv resolveByAnnotation(BackendType wanted) {
-        try {
-            for (Class<?> c : CANDIDATES) {
-                ConvImplementation ann = c.getAnnotation(ConvImplementation.class);
-                if (ann != null && ann.backend() == wanted) {
-                    // reuse the cached tornado instance if that's what we're building
-                    if (c == ConvTornado.class) {
-                        if (tornadoInstance == null) tornadoInstance = new ConvTornado();
-                        return tornadoInstance;
+    public static IConv createConv() {
+        IJ.log("ConvFactory.createConv() called, mode=" + mode + ", tornadoVmAvailable=" + tornadoVmAvailable + ", cudaAvailable=" + cudaAvailable + ", cpuAvailable=" + cpuAvailable);
+
+        Backend wanted = decideBackend();
+        
+        // Try to create the requested backend
+        switch (wanted) {
+            case TORNADO:
+                if (tornadoVmAvailable && tornadoInstance == null) {
+                    try {
+                        // Load TornadoVM implementation via reflection
+                        if (tornadoClass == null) {
+                            tornadoClass = Class.forName("dsp.tornado.ConvTornado");
+                        }
+                        tornadoInstance = tornadoClass.getDeclaredConstructor().newInstance();
+                        backend = Backend.TORNADO;
+                        IJ.log("Created TornadoVM backend");
+                        return (IConv) tornadoInstance;
+                    } catch (Exception e) {
+                        IJ.log("Failed to create TornadoVM backend: " + e.getMessage() + ", falling back to CPU");
+                        tornadoVmAvailable = false; // Mark as unavailable for future calls
                     }
-                    return (IConv) c.getDeclaredConstructor().newInstance();
                 }
-            }
-            System.out.println("No implementation tagged " + wanted + ", falling back to CPU");
-            return new Conv();
-        } catch (Exception e) {
-            System.out.println("Failed to instantiate " + wanted + " backend, using CPU: " + e);
-            return new Conv();
+                // Fall through to CPU if TornadoVM failed
+                
+            case GPU:
+                // Try CUDA GPU implementation
+                if (cudaAvailable) {
+                    try {
+                        if (gpuInstance == null) {
+                            if (gpuClass == null) {
+                                gpuClass = Class.forName("dsp.gpu.ConvGpu");
+                            }
+                            gpuInstance = gpuClass.getDeclaredConstructor().newInstance();
+                        }
+                        backend = Backend.GPU;
+                        IJ.log("Created GPU (CUDA) backend");
+                        return (IConv) gpuInstance;
+                    } catch (Exception e) {
+                        IJ.log("Failed to create GPU backend: " + e.getMessage() + ", falling back to CPU");
+                        // Fall through to CPU
+                    }
+                }
+                
+            case CPU:
+            default:
+                if (cpuAvailable) {
+                    try {
+                        if (cpuClass == null) {
+                            cpuClass = Class.forName("dsp.cpu.Conv");
+                        }
+                        backend = Backend.CPU;
+                        IJ.log("Using CPU backend");
+                        return (IConv) cpuClass.getDeclaredConstructor().newInstance();
+                    } catch (Exception e) {
+                        IJ.log("Failed to create CPU backend: " + e.getMessage());
+                    }
+                }
+                
+                // Ultimate fallback - should never happen
+                IJ.log("ERROR: No backend available! This is a critical error.");
+                throw new RuntimeException("No convolution backend available");
         }
     }
 
-    public static IConv createConv() {
-        System.out.println("@@@@@ createConv CALLED, mode=" + mode + " backend=" + backend);
-
-        BackendType wanted = decideBackend();
-        // keep the legacy 'backend' field in sync for anything that reads it
-        backend = (wanted == BackendType.GPU) ? Backend.TORNADO : Backend.CPU;
-
-        return resolveByAnnotation(wanted);
+    /**
+     * Creates a convolution implementation for the application.
+     * Alias for createConv() with explicit IConv2 casting.
+     */
+    public static IConv2 createConvApplication() {
+        return (IConv2) createConv();
     }
 
     public static void setBackend(Backend b) {
         backend = b;
+        // Reset instances when backend is changed manually
+        if (b != Backend.TORNADO) {
+            tornadoInstance = null;
+        }
+        if (b != Backend.GPU) {
+            gpuInstance = null;
+        }
     }
 
     public static Backend getBackend() {
         return backend;
     }
 
-    // NEW: mode setters for the auto-selection
-    public static void setMode(BackendMode m) { mode = m; }
+    // Mode setters for auto-selection
+    public static void setMode(BackendMode m) { 
+        mode = m;
+        // Reset instances when mode changes
+        if (m != BackendMode.FORCE_GPU) {
+            gpuInstance = null;
+            tornadoInstance = null;
+        }
+    }
+    
     public static BackendMode getMode() { return mode; }
 
+    /**
+     * Cleanup all backend instances.
+     * Safely handles cases where backends may not be initialized.
+     */
     public static void cleanup() {
         if (gpuInstance != null) {
-            gpuInstance.cleanup();
+            try {
+                gpuInstance.getClass().getMethod("cleanup").invoke(gpuInstance);
+            } catch (Exception e) {
+                IJ.log("Error cleaning up GPU instance: " + e.getMessage());
+            }
             gpuInstance = null;
         }
-        if (tornadoInstance != null) {
-            tornadoInstance.cleanup();
+        
+        if (tornadoInstance != null && tornadoClass != null) {
+            try {
+                tornadoClass.getMethod("cleanup").invoke(tornadoInstance);
+            } catch (Exception e) {
+                IJ.log("Error cleaning up TornadoVM instance: " + e.getMessage());
+            }
             tornadoInstance = null;
         }
     }
@@ -146,9 +281,36 @@ public class ConvFactory {
     public static void setUseGPU(boolean useGPU) {
         mode = useGPU ? BackendMode.FORCE_GPU : BackendMode.AUTO;
         backend = useGPU ? Backend.TORNADO : Backend.CPU;
+        // Reset instances
+        gpuInstance = null;
+        tornadoInstance = null;
     }
 
     public static boolean isUsingGPU() {
         return backend != Backend.CPU;
+    }
+    
+    /**
+     * Check if TornadoVM is available in the current environment.
+     * Useful for conditional logic based on TornadoVM availability.
+     */
+    public static boolean isTornadoVmAvailable() {
+        return tornadoVmAvailable;
+    }
+    
+    /**
+     * Check if CUDA is available in the current environment.
+     * Useful for conditional logic based on CUDA availability.
+     */
+    public static boolean isCudaAvailable() {
+        return cudaAvailable;
+    }
+    
+    /**
+     * Check if CPU implementation is available.
+     * Useful for conditional logic based on CPU availability.
+     */
+    public static boolean isCpuAvailable() {
+        return cpuAvailable;
     }
 }

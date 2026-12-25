@@ -3,20 +3,20 @@ package dsp.gpu;
 import dsp.IConv;
 import dsp.IConv2;
 import dsp.gpu.cuda.CudaContextManager;
-import dsp.gpu.cuda.CudaMemoryManager;
 import ij.IJ;
 import ij.ImageStack;
 import ij.process.FloatProcessor;
 import ij.process.ImageProcessor;
 import ijaux.scale.IJLineIteratorIP;
 import ijaux.scale.IJLineIteratorStack;
-import jcuda.Pointer;
-import jcuda.Sizeof;
-import jcuda.driver.*;
 
 import java.awt.*;
 import java.io.File;
 
+/**
+ * GPU implementation using CUDA via JCuda.
+ * This class gracefully handles cases where CUDA/JCuda is not available.
+ */
 public class ConvGpu implements IConv {
 
     public static boolean debug = false;
@@ -28,13 +28,57 @@ public class ConvGpu implements IConv {
     private CUfunction functionLineConvolve1D;
     private boolean gpuInitialized = false;
     private CUstream stream;
+    
+    // Flag to track if CUDA is available
+    private static boolean cudaAvailable = checkCudaAvailability();
+
+    /**
+     * Check if CUDA/JCuda is available at runtime.
+     */
+    private static boolean checkCudaAvailability() {
+        try {
+            // Try to initialize JCudaDriver
+            Class<?> driverClass = Class.forName("jcuda.driver.JCudaDriver");
+            driverClass.getMethod("cuInit", int.class).invoke(null, 0);
+            
+            // Try to get CUDA device count
+            int deviceCount = CudaContextManager.getDeviceCount();
+            return deviceCount > 0;
+        } catch (ClassNotFoundException e) {
+            // JCuda not in classpath
+            IJ.log("JCuda not found in classpath - CUDA GPU support disabled");
+            return false;
+        } catch (Exception e) {
+            // CUDA initialization failed or no devices available
+            IJ.log("CUDA initialization failed: " + e.getMessage() + " - GPU support disabled");
+            return false;
+        }
+    }
+
+    /**
+     * Check if CUDA is available in the current environment.
+     */
+    public static boolean isCudaAvailable() {
+        return cudaAvailable;
+    }
 
     static {
-        JCudaDriver.setExceptionsEnabled(true);
-        JCudaDriver.cuInit(0);
+        if (cudaAvailable) {
+            try {
+                JCudaDriver.setExceptionsEnabled(true);
+                JCudaDriver.cuInit(0);
+            } catch (Exception e) {
+                IJ.log("Warning: CUDA static initialization failed: " + e.getMessage());
+            }
+        }
     }
     
     public ConvGpu() {
+        if (!cudaAvailable) {
+            throw new RuntimeException("CUDA is not available in this environment. " +
+                                     "Please use CPU backend instead.");
+        }
+        
         try {
             // Initialize CUDA context
             CudaContextManager.getContext();
