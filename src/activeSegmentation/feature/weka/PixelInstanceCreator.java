@@ -27,7 +27,6 @@ import ij.IJ;
 import ij.ImagePlus;
 import ij.ImageStack;
 import ij.gui.Roi;
-import test.AlphanumericSortComparator;
 
 /**
  * 				
