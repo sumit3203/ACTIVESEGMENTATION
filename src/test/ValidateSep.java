@@ -1,20 +1,22 @@
-package dsp.tornado.tests;
+package tests;
 
 import dsp.tornado.ConvTornado;
 import ij.ImagePlus;
 import ij.process.FloatProcessor;
 
-public class ValidateConv2D {
+public class ValidateSep {
+	
+	// validation test for convolveSep function
 
-	// validation test for Conv2D
-    public static boolean run(FloatProcessor src, float[] kernel, int kw, int kh) {
+    public static boolean run(FloatProcessor src, float[] kernx, float[] kern_diff) {
         ConvTornado c = new ConvTornado();
         FloatProcessor cpu = (FloatProcessor) src.duplicate();
-        c.convolveFloatCPU(cpu, kernel, kw, kh);
+        c.convolveFloat1D(cpu, kern_diff, kern_diff.length, 1);
+        c.convolveFloat1D(cpu, kernx, 1, kernx.length);
+
         FloatProcessor gpu = (FloatProcessor) src.duplicate();
-        c.convolveFloat(gpu, kernel, kw, kh);
-        
-        
+        c.convolveSep(gpu, kernx, kern_diff);
+
         // visualization
         ImagePlus img=new ImagePlus();
         img.setProcessor(cpu);
@@ -26,11 +28,11 @@ public class ValidateConv2D {
         img2.setTitle("gpu image");
         img2.show();
         
-        
-        return TestUtil.check("conv2D", (float[])cpu.getPixels(), (float[])gpu.getPixels(), src.getWidth(), TestUtil.TOL_2D);    }
+        return TestUtil.check("sep", (float[])cpu.getPixels(), (float[])gpu.getPixels(), src.getWidth());
+    }
 
     public static void main(String[] args) {
         FloatProcessor src = TestUtil.makeTestImage(256, 256);
-        if (!run(src, TestUtil.gaussian2D(9), 9, 9)) System.exit(1);
+        if (!run(src, TestUtil.gaussian(9), TestUtil.asymmetric(9))) System.exit(1);
     }
 }

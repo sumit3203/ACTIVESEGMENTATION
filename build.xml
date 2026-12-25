@@ -51,6 +51,11 @@
         <fileset dir="${lib.dir}/jcuda">
             <include name="*.jar"/>
         </fileset>
+        <!-- Include JUnit for tests -->
+        <fileset dir="${lib.dir}">
+            <include name="junit*.jar"/>
+            <include name="hamcrest*.jar"/>
+        </fileset>
     </path>
     
     <!-- Clean target -->
@@ -163,10 +168,11 @@
     
     <!-- Compile with tests (requires JUnit) -->
     <target name="compile-with-tests" depends="clean" description="Compile including test files">
-        <echo message="Compiling with test files (JUnit required)..."/>
+        <echo message="Compiling with test files..."/>
         
         <mkdir dir="${build.dir}"/>
         
+        <!-- Compile main sources first -->
         <javac srcdir="${src.dir}"
                destdir="${build.dir}"
                classpathref="classpath"
@@ -176,11 +182,25 @@
                includeantruntime="false"
                debug="true">
             <include name="**/*.java"/>
+            <exclude name="test/**"/>
             <exclude name="**/tornado/**"/>
             <exclude name="**/ConvFactory.java"/>
             <exclude name="**/ConvGpu.java"/>
             <exclude name="**/JCudaTest.java"/>
             <exclude name="**/ConvTornado.java"/>
+        </javac>
+        
+        <!-- Compile test files -->
+        <echo message="Compiling test files..."/>
+        <javac srcdir="${test.dir}"
+               destdir="${build.dir}"
+               classpathref="classpath"
+               source="1.8"
+               target="1.8"
+               encoding="UTF-8"
+               includeantruntime="false"
+               debug="true">
+            <include name="**/*.java"/>
         </javac>
         
         <echo message="BUILD SUCCESSFUL"/>
@@ -213,7 +233,7 @@
         <echo message="  ant              - Compile main source (excludes TornadoVM and tests)"/>
         <echo message="  ant compile      - Same as above"/>
         <echo message="  ant clean        - Remove build output"/>
-        <echo message="  ant compile-with-tests - Compile including test files (JUnit required)"/>
+        <echo message="  ant compile-with-tests - Compile including test files in src/tests"/>
         <echo message="  ant compile-full - Compile ALL files (TornadoVM JARs required)"/>
         <echo message=""/>
     </target>

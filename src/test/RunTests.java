@@ -1,4 +1,4 @@
-package dsp.tornado.tests;
+package tests;
 
 import ij.process.FloatProcessor;
 
