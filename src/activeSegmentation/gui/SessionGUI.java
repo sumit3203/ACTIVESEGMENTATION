@@ -99,7 +99,8 @@ public class SessionGUI extends JFrame implements ASCommon {
             // Close resources in reverse order
             try { if (rs != null) rs.close(); } catch (SQLException e) { man.logError(e); }
             try { if (stmt != null) stmt.close(); } catch (SQLException e) { man.logError(e); }
-            // Note: Connection is managed by DbManager and not closed here
+            // Return connection to pool
+            man.returnConnection();
         }
     }
 
@@ -326,6 +327,7 @@ public class SessionGUI extends JFrame implements ASCommon {
         } finally {
             try { if (rs != null) rs.close(); } catch (SQLException ex) { man.logError(ex); }
             try { if (pstmt != null) pstmt.close(); } catch (SQLException ex) { man.logError(ex); }
+            man.returnConnection();
         }
         return imageId;
     }
@@ -397,6 +399,7 @@ public class SessionGUI extends JFrame implements ASCommon {
             System.out.println(e.getMessage());
         } finally {
             try { if (pstmt != null) pstmt.close(); } catch (SQLException ex) { man.logError(ex); }
+            man.returnConnection();
         }
     }
 
@@ -454,6 +457,7 @@ public class SessionGUI extends JFrame implements ASCommon {
                 System.out.println("Failed to set auto-commit mode: ");
                 man.logError(ex);
             }
+            man.returnConnection();
         }
     }
     
@@ -480,6 +484,7 @@ public class SessionGUI extends JFrame implements ASCommon {
         } finally {
             try { if (rs != null) rs.close(); } catch (SQLException ex) { man.logError(ex); }
             try { if (pstmt != null) pstmt.close(); } catch (SQLException ex) { man.logError(ex); }
+            man.returnConnection();
         }
         return classList;
     }
@@ -505,6 +510,7 @@ public class SessionGUI extends JFrame implements ASCommon {
 	    } finally {
 	        try { if (rs != null) rs.close(); } catch (SQLException ex) { man.logError(ex); }
 	        try { if (pstmt != null) pstmt.close(); } catch (SQLException ex) { man.logError(ex); }
+	        man.returnConnection();
 	    }
 	    return probability;
 	}
@@ -532,6 +538,7 @@ public class SessionGUI extends JFrame implements ASCommon {
         } finally {
             try { if (rs != null) rs.close(); } catch (SQLException ex) { man.logError(ex); }
             try { if (pstmt != null) pstmt.close(); } catch (SQLException ex) { man.logError(ex); }
+            man.returnConnection();
         }
         return featureList;
     }
@@ -559,6 +566,7 @@ public class SessionGUI extends JFrame implements ASCommon {
         } finally {
             try { if (rs != null) rs.close(); } catch (SQLException ex) { man.logError(ex); }
             try { if (pstmt != null) pstmt.close(); } catch (SQLException ex) { man.logError(ex); }
+            man.returnConnection();
         }
         return featureValues;
     }
@@ -589,6 +597,7 @@ public class SessionGUI extends JFrame implements ASCommon {
         } finally {
             try { if (rs != null) rs.close(); } catch (SQLException ex) { man.logError(ex); }
             try { if (pstmt != null) pstmt.close(); } catch (SQLException ex) { man.logError(ex); }
+            man.returnConnection();
         }
         return searchResult;
     }

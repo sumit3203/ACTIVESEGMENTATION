@@ -143,6 +143,7 @@ public class SessionManager {
 	            man.logError(e);
 	        } finally {
 	            try { if (stmt != null) stmt.close(); } catch (SQLException ex) { man.logError(ex); }
+	            man.returnConnection();
 	        }
 	    }
 
