@@ -84,9 +84,9 @@
             <include name="**/*.java"/>
         </javac>
         
-        <!-- Compile all dsp package files together (includes interfaces, ConvFactory, cpu, gpu, and cuda) -->
-        <!-- ConvFactory now uses reflection for all backends, so it can be compiled with them -->
-        <!-- Exclude files that depend on missing TornadoVM libraries or JCuda native dependencies -->
+        <!-- Compile all dsp package files together (includes interfaces, ConvFactory, cpu) -->
+        <!-- ConvFactory now uses reflection for all backends -->
+        <!-- Exclude TornadoVM and GPU files that require external libraries -->
         <javac srcdir="${src.dir}/dsp"
                destdir="${build.dir}"
                classpathref="classpath"
@@ -96,13 +96,11 @@
                includeantruntime="false"
                debug="true">
             <include name="*.java"/>
-            <include name="cpu/ConvStub.java"/>
-            <exclude name="**/tornado/**"/>
+            <include name="cpu/*.java"/>
             <exclude name="**/tests/**"/>
-            <exclude name="cpu/Conv.java"/>
-            <exclude name="gpu/ConvGpu.java"/>
+            <exclude name="gpu/*.java"/>
             <exclude name="gpu/cuda/*.java"/>
-            <exclude name="ConvImplementation.java"/>
+            <exclude name="tornado/*.java"/>
         </javac>
         
         <!-- Compile dsp/gpu/cuda package -->
